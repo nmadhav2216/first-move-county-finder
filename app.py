@@ -35,7 +35,7 @@ with st.sidebar.form("priority_form"):
 ranked, weights = score(data,st.session_state.priorities)
 ranked.insert(0,"National rank",range(1,len(ranked)+1))
 names = {k:v[0] for k,v in FACTORS.items()}
-ranking, compare, budget, stress, method = st.tabs(["County ranking","Compare two counties","Paycheck planner","Priority stress test","How this works"])
+ranking, compare, budget, stress, method, explorer = st.tabs(["County ranking","Compare two counties","Paycheck planner","Priority stress test","How this works","County explorer"])
 with ranking:
     st.header("Your county ranking")
     st.caption("Applied weights · "+"   /   ".join(f"{label.replace(chr(36), 'USD')} {weights[key]:.1%}" for key,label in names.items()))
@@ -191,3 +191,33 @@ with method:
             st.image(str(charts/(exhibit+".png")),width="stretch")
             st.caption(captions[exhibit])
     st.download_button("Download Week 11 summaries (Excel)",(charts/"summaries.xlsx").read_bytes(),"summaries.xlsx")
+
+with explorer:
+    st.header("What's within reach?")
+    st.write("Explore how rent and local household income vary among counties that qualify for your ranking. Move the rent ceiling to narrow the field.")
+    rent_col = "rent_2026_09"
+    income_col = "Median_Household_Income_2022"
+    observed = ranked.dropna(subset=[rent_col,income_col])
+    ceiling = st.slider("Monthly rent ceiling (USD)", 500, int(observed[rent_col].max()//100+1)*100, 2000, step=100)
+    shown = observed.loc[observed[rent_col].le(ceiling)].copy()
+    st.caption(f"{len(shown):,} of {len(observed):,} eligible counties with both measures fall within this ceiling. National ranks still use your original priorities.")
+    if shown.empty:
+        st.info("Raise the rent ceiling to see counties in this view.")
+    else:
+        selected_name = st.selectbox("Spotlight a county",shown.County.tolist())
+        chosen = shown.loc[shown.County.eq(selected_name)].iloc[0]
+        shown["Spotlight"] = shown.County.eq(selected_name)
+        st.html(f'''<section class="fm-ticket"><div><small>County spotlight</small><strong>{escape(chosen.NAME)}, {escape(chosen.USPS)}</strong></div>
+        <div><small>National rank</small><b>#{int(chosen["National rank"]):,}</b></div>
+        <div><small>Fit score</small><b>{chosen["Fit (0–100)"]:.1f} / 100</b></div></section>''')
+        chart = shown.rename(columns={rent_col:"Monthly rent",income_col:"Annual household income","Fit (0–100)":"Fit score"})
+        axes = {
+            "x":{"field":"Monthly rent","type":"quantitative","title":"Typical rent (USD/month)","scale":{"zero":False}},
+            "y":{"field":"Annual household income","type":"quantitative","title":"Median household income (USD/year)","scale":{"zero":False}},
+            "tooltip":[{"field":"County"},{"field":"Monthly rent","format":"$,.0f"},{"field":"Annual household income","format":"$,.0f"},{"field":"National rank","format":",d"},{"field":"Fit score","format":".1f"}]
+        }
+        st.vega_lite_chart(chart,{"height":335,"encoding":axes,"layer":[
+            {"mark":{"type":"circle","opacity":0.64,"size":52},"encoding":{"color":{"field":"Fit score","type":"quantitative","scale":{"domain":[0,100],"range":["#c6d6e0","#4277aa","#542181"]}}}},
+            {"transform":[{"filter":"datum.Spotlight"}],"mark":{"type":"point","shape":"diamond","size":260,"filled":True,"color":"#ffbd54","stroke":"#282451","strokeWidth":2}}
+        ]},width="stretch")
+        st.caption("The gold diamond marks your selection. Hover over a point for its values. Higher and farther left means higher household income and lower rent. Sources: Zillow, September 2026; USDA ERS, 2022 household income. Household income is not a starting salary.")
