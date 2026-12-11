@@ -1,0 +1,4 @@
+duckdb
+lxml
+tabulate
+requests

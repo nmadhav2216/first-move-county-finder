@@ -17,3 +17,9 @@ Run `python scripts/check.py` to verify ranking arithmetic and exercise the webs
 ## Community Cloud
 
 Use the main branch, app.py entry point and Python 3.12.
+
+## Week 8 reconstruction
+
+This project was reconstructed in FDA_Python/fda1-housing from the Week 8 Collect and Inspect handouts. The historical October 12, 2026 Census Gazetteer defines the county rows. The October 26 Zillow and FEMA updates follow the Week 10 handout. The build writes the Week 10/11 lab table to data_clean/county_table.csv, reloads that file preserving five-digit identifiers, then joins FHFA by county code to create the app input. The 795-row starter table and course DuckDB are separate Week 8 exercises.
+
+To reproduce the lab evidence, run scripts/collect_archive.py, scripts/inspect_week8.py, scripts/pull_publishers.py and scripts/compare_pulls.py from the project directory using Python. For those optional lab exercises install the additional packages in scripts/requirements-lab.txt and Poppler's pdftotext command. Reports and dated publisher files are in the private project copy. The website needs only the committed deployment files. The archive preserves the course dates; the retrieval log records the later reconstruction. This was performed using Codex. Student Excel spot checks are left open for personal review.

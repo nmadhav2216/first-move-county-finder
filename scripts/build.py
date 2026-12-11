@@ -68,6 +68,11 @@ audit.append(dict(source="Census state totals (state key)", source_rows=len(stat
 table["county_share_of_state"] = 100*table.POPESTIMATE2024/table.state_population
 table["rent_share"] = 1200*table.rent_2026_09/table.Median_Household_Income_2022
 table["mig_per_1000"] = 1000*table.DOMESTICMIG2024/table.POPESTIMATE2024
+# Persist the lab table before the capstone-only housing-price join.
+clean = ROOT / "data_clean"
+clean.mkdir(exist_ok=True)
+table.to_csv(clean / "county_table.csv",index=False)
+table = pd.read_csv(clean / "county_table.csv", dtype={"GEOID":str}, float_precision="round_trip")
 h = pd.read_excel(raw / "hpi.xlsx",header=5,dtype={"FIPS code":str},na_values=["."])
 h = h[h.Year.eq(2025)].rename(columns={"FIPS code":"GEOID","Annual Change (%)":"price_growth"})
 h.GEOID = h.GEOID.str.zfill(5)
