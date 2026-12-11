@@ -85,16 +85,36 @@ with compare:
     st.subheader("Where the two counties are")
     st.map(pair.rename(columns={"INTPTLAT":"latitude","INTPTLONG":"longitude"})[["latitude","longitude"]])
 with budget:
-    st.header("What would rent leave in your paycheck?")
-    place = st.selectbox("County for your budget",sorted(data.loc[data.rent_2026_09.notna(),"County"]),index=None,placeholder="Choose a county with reported rent")
-    salary = st.number_input("Your offer · annual gross pay ($)",min_value=1000,value=65000,step=1000)
-    if place:
-        rent = data.set_index("County").at[place,"rent_2026_09"]
-        a,b,c=st.columns(3)
-        a.metric("Typical monthly rent",f"${rent:,.0f}")
-        b.metric("Gross pay spent on rent",f"{1200*rent/salary:.1f}%")
-        c.metric("Monthly pay after rent",f"${salary/12-rent:,.0f}")
-    st.caption("Uses September 2026 county rent. Taxes, utilities, benefits and other expenses are excluded.")
+    st.header("Which offer leaves more after rent?")
+    st.write("Enter two annual salaries to compare offers in different counties. The starting salaries are editable examples.")
+    rent_by_county = data.dropna(subset=["rent_2026_09"]).set_index("County").rent_2026_09.sort_index()
+    options = rent_by_county.index.tolist()
+    inputs = []
+    for panel, label, code, default_salary in zip(st.columns(2), ["A","B"], ["05007","48085"], [65000,70000]):
+        with panel:
+            default_county = data.loc[data.GEOID.eq(code),"County"].item()
+            place = st.selectbox(f"Offer {label} · county", options, index=options.index(default_county))
+            salary = st.number_input(f"Offer {label} · annual gross salary ($)",min_value=1000,value=default_salary,step=1000)
+            rent = rent_by_county.at[place]
+            amount = salary/12-rent
+            st.metric(f"Offer {label} · gross monthly pay after rent", f"${amount:,.0f}")
+            st.caption(f"Typical rent is {rent:,.0f} USD/month, or {1200*rent/salary:.1f}% of gross pay.")
+            inputs.append((salary,rent,amount))
+    salary_a, rent_a, left_a = inputs[0]
+    salary_b, rent_b, left_b = inputs[1]
+    gap = left_b-left_a
+    st.subheader("The trade-off")
+    if round(gap*100) == 0:
+        st.write("The offers leave the same monthly amount after rent to the nearest cent.")
+    else:
+        winner = "B" if gap > 0 else "A"
+        st.write(f"Offer {winner} leaves {abs(gap):,.2f} USD more per month after rent ({12*abs(gap):,.2f} USD per year).")
+    break_even = salary_a + 12*(rent_b-rent_a)
+    if break_even > 0:
+        st.write(f"To match Offer A after rent, Offer B would need an annual gross salary of {break_even:,.2f} USD.")
+    else:
+        st.write("The rent savings alone in county B cover Offer A’s entire salary. Any positive salary in B leaves more after rent.")
+    st.caption("Annual gross salary ÷ 12 − typical monthly rent. Rent comes from Zillow’s September 2026 county index. Taxes, benefits, utilities, moving expenses and other costs are excluded.")
 with method:
     st.header("How this works")
     st.write("We start with the 2025 Census Gazetteer and keep one row per five-digit county code. Each ranking includes only counties with a reported value for every factor you weighted above zero.")
