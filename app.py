@@ -63,6 +63,25 @@ with compare:
     metrics.loc["National rank"] = matches["National rank"]
     st.dataframe(metrics.style.format("{:,.2f}",na_rep="Unavailable"),width="stretch")
     st.caption("A county without a required factor has no fit score. Turn that factor off to broaden coverage.")
+    st.subheader("What explains the difference in fit?")
+    if matches["Fit (0–100)"].notna().all():
+        contributions = matches[point_cols].T
+        contributions.index = contributions.index.str.removesuffix(" · points")
+        contributions.index.name = "Factor"
+        lead = contributions[first] - contributions[second]
+        driver = lead.abs().idxmax()
+        if abs(lead[driver]) > 0.005:
+            favored = first if lead[driver] > 0 else second
+            st.write(f"{driver} creates the largest gap. It gives {favored} an advantage of {abs(lead[driver]):.2f} fit points under your current priorities.")
+        else:
+            st.write("The counties receive the same weighted points on every active factor to two decimal places.")
+        st.dataframe(contributions.style.format("{:.2f}"), width="stretch")
+        st.caption("Each column adds up to the county’s fit score before rounding. Only active factors appear.")
+    else:
+        for county, values in pair.iterrows():
+            missing = [names[key] for key in FACTORS if weights[key] > 0 and pd.isna(values[key])]
+            if missing:
+                st.write(f"{county} has no published value for " + ", ".join(missing) + ".")
     st.subheader("Where the two counties are")
     st.map(pair.rename(columns={"INTPTLAT":"latitude","INTPTLONG":"longitude"})[["latitude","longitude"]])
 with budget:
