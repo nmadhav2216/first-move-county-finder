@@ -34,7 +34,7 @@ names = {k:v[0] for k,v in FACTORS.items()}
 ranking, compare, budget, method = st.tabs(["County ranking","Compare two counties","Paycheck planner","How this works"])
 with ranking:
     st.header("Your county ranking")
-    st.caption("Applied weights · "+"   /   ".join(f"{label} {weights[key]:.1%}" for key,label in names.items()))
+    st.caption("Applied weights · "+"   /   ".join(f"{label.replace(chr(36), 'USD')} {weights[key]:.1%}" for key,label in names.items()))
     state = st.selectbox("Show counties in",["All states",*sorted(ranked.USPS.unique())])
     subset = ranked if state=="All states" else ranked[ranked.USPS==state]
     a,b,c = st.columns(3)
@@ -48,7 +48,7 @@ with ranking:
     st.subheader("What drives the leading scores?")
     st.caption("Each bar adds the weighted points for one county. A longer segment means that factor contributed more.")
     point_cols = [c for c in subset if c.endswith(" · points")]
-    st.bar_chart(subset.head(7).set_index("County")[point_cols],horizontal=True,stack=True,x_label="Contribution to fit (points out of 100)",y_label="County")
+    st.bar_chart(subset.head(7).set_index("County")[point_cols],horizontal=True,stack=True,x_label="County",y_label="Contribution to fit (points out of 100)")
 with compare:
     st.header("Two places, side by side")
     options = sorted(data.County)
