@@ -1,0 +1,10 @@
+{
+  "census_gazetteer_counties_2025.zip": "https://raw.githubusercontent.com/canpacheco/fda-data/8a619f7fe42f00121fdaef195ae7d82ba8cf7da8/snapshots/2026-10-26/census_gazetteer_counties_2025.zip",
+  "zillow_zori_county.csv": "https://raw.githubusercontent.com/canpacheco/fda-data/8a619f7fe42f00121fdaef195ae7d82ba8cf7da8/snapshots/2026-10-26/zillow_zori_county.csv",
+  "fema_disaster_declarations.csv": "https://raw.githubusercontent.com/canpacheco/fda-data/8a619f7fe42f00121fdaef195ae7d82ba8cf7da8/snapshots/2026-10-26/fema_disaster_declarations.csv",
+  "manifest.csv": "https://raw.githubusercontent.com/canpacheco/fda-data/8a619f7fe42f00121fdaef195ae7d82ba8cf7da8/snapshots/2026-10-26/manifest.csv",
+  "ers_unemployment_income_2023.xlsx": "https://raw.githubusercontent.com/canpacheco/fda-data/8a619f7fe42f00121fdaef195ae7d82ba8cf7da8/raw/ers_unemployment_income_2023.xlsx",
+  "census_cbsa_delineation_2023.xlsx": "https://raw.githubusercontent.com/canpacheco/fda-data/8a619f7fe42f00121fdaef195ae7d82ba8cf7da8/raw/census_cbsa_delineation_2023.xlsx",
+  "census_popest_counties_2024.csv": "https://raw.githubusercontent.com/canpacheco/fda-data/8a619f7fe42f00121fdaef195ae7d82ba8cf7da8/raw/census_popest_counties_2024.csv",
+  "hpi.xlsx": "https://www.fhfa.gov/hpi/download/annual/hpi_at_county.xlsx"
+}

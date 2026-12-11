@@ -1,0 +1,89 @@
+from pathlib import Path
+import pandas as pd
+import streamlit as st
+from model import FACTORS, score
+
+ROOT = Path(__file__).resolve().parent
+st.set_page_config(page_title="First Move · County finder", page_icon="🧭", layout="wide")
+st.markdown("""<style>h1,h2,h3{font-family:Georgia,serif!important;letter-spacing:-.025em}
+[data-testid="stMetricValue"]{color:#11695c} .kicker{color:#11695c;font-weight:700;letter-spacing:.14em;font-size:.78rem}
+.block-container{max-width:1230px}</style>""",unsafe_allow_html=True)
+@st.cache_data
+def load():
+    data = pd.read_csv(ROOT/"data/counties.csv",dtype={"GEOID":str})
+    data["County"] = data.NAME+", "+data.USPS+" ("+data.GEOID+")"
+    return data
+data = load()
+st.markdown('<div class="kicker">FIRST MOVE / COUNTY FINDER</div>',unsafe_allow_html=True)
+st.title("Where should your first paycheck take you?")
+st.write("Explore U.S. counties by rent, local earnings, unemployment and the pace of home-price growth.")
+if "priorities" not in st.session_state:
+    st.session_state.priorities = [5,3,2,2]
+with st.sidebar.form("priority_form"):
+    st.header("Your priorities")
+    st.caption("0 ignores a factor. 5 makes it a top priority.")
+    choices = [st.slider(title,0,5,value) for title,value in zip(["Lower rent","Lower unemployment","Higher household income","Slower home-price growth"],st.session_state.priorities)]
+    if st.form_submit_button("Update my ranking",type="primary"):
+        if sum(choices):
+            st.session_state.priorities = choices
+        else:
+            st.error("Choose at least one priority above zero. Your previous ranking is still displayed.")
+ranked, weights = score(data,st.session_state.priorities)
+ranked.insert(0,"National rank",range(1,len(ranked)+1))
+names = {k:v[0] for k,v in FACTORS.items()}
+ranking, compare, budget, method = st.tabs(["County ranking","Compare two counties","Paycheck planner","How this works"])
+with ranking:
+    st.header("Your county ranking")
+    st.caption("Applied weights · "+"   /   ".join(f"{label} {weights[key]:.1%}" for key,label in names.items()))
+    state = st.selectbox("Show counties in",["All states",*sorted(ranked.USPS.unique())])
+    subset = ranked if state=="All states" else ranked[ranked.USPS==state]
+    a,b,c = st.columns(3)
+    a.metric("Eligible nationwide",f"{len(ranked):,}")
+    b.metric("Counties in this view",f"{len(subset):,}")
+    c.metric("Highest fit in this view",f"{subset.iloc[0]['Fit (0–100)']:.1f} / 100")
+    top = subset.head(25).rename(columns=names)
+    cols = ["National rank","County","Fit (0–100)",*names.values()]
+    st.dataframe(top[cols].round(2),hide_index=True,width="stretch")
+    st.download_button("Download all results in this view",subset.rename(columns=names)[cols].to_csv(index=False),"first-move-ranking.csv","text/csv")
+    st.subheader("What drives the leading scores?")
+    st.caption("Each bar adds the weighted points for one county. A longer segment means that factor contributed more.")
+    point_cols = [c for c in subset if c.endswith(" · points")]
+    st.bar_chart(subset.head(7).set_index("County")[point_cols],horizontal=True,stack=True,x_label="Contribution to fit (points out of 100)",y_label="County")
+with compare:
+    st.header("Two places, side by side")
+    options = sorted(data.County)
+    a,b = st.columns(2)
+    first = a.selectbox("First county",options,index=options.index(data.loc[data.GEOID=="05007","County"].item()))
+    other = [x for x in options if x!=first]
+    second = b.selectbox("Second county",other,index=other.index(data.loc[data.GEOID=="48085","County"].item()) if first!=data.loc[data.GEOID=="48085","County"].item() else 0)
+    pair = data.set_index("County").loc[[first,second]]
+    metrics = pair[list(FACTORS)].rename(columns=names).T
+    matches = ranked.set_index("County").reindex(pair.index)
+    metrics.loc["Fit (0–100)"] = matches["Fit (0–100)"]
+    metrics.loc["National rank"] = matches["National rank"]
+    st.dataframe(metrics.style.format("{:,.2f}",na_rep="Unavailable"),width="stretch")
+    st.caption("A county without a required factor has no fit score. Turn that factor off to broaden coverage.")
+    st.subheader("Where the two counties are")
+    st.map(pair.rename(columns={"INTPTLAT":"latitude","INTPTLONG":"longitude"})[["latitude","longitude"]])
+with budget:
+    st.header("What would rent leave in your paycheck?")
+    place = st.selectbox("County for your budget",sorted(data.loc[data.rent_2026_09.notna(),"County"]),index=None,placeholder="Choose a county with reported rent")
+    salary = st.number_input("Your offer · annual gross pay ($)",min_value=1000,value=65000,step=1000)
+    if place:
+        rent = data.set_index("County").at[place,"rent_2026_09"]
+        a,b,c=st.columns(3)
+        a.metric("Typical monthly rent",f"${rent:,.0f}")
+        b.metric("Gross pay spent on rent",f"{1200*rent/salary:.1f}%")
+        c.metric("Monthly pay after rent",f"${salary/12-rent:,.0f}")
+    st.caption("Uses September 2026 county rent. Taxes, utilities, benefits and other expenses are excluded.")
+with method:
+    st.header("How this works")
+    st.write("We start with the 2025 Census Gazetteer and keep one row per five-digit county code. Each ranking includes only counties with a reported value for every factor you weighted above zero.")
+    st.dataframe(pd.DataFrame([(v[0],v[1],v[2],v[3],int(data[k].count())) for k,v in FACTORS.items()],columns=["Factor","Preferred direction","Publisher / series","Observation period","Counties with value"]),hide_index=True,width="stretch")
+    st.write(f"Your settings include {len(ranked):,} of {len(data):,} counties and county equivalents. {len(data)-len(ranked):,} lack at least one active factor. Zillow covers larger counties disproportionately. Geography changes, including Connecticut planning regions, can prevent matches across vintages.")
+    st.write("Each slider is divided by the sum of all sliders. For each active factor we order eligible counties from least to most desirable, averaging ranks for ties after rounding inputs to eight decimal places. Points equal 100 × (rank − 1) / (eligible counties − 1). A lone eligible county receives 50. We multiply points by each weight and add. Equal fit scores are ordered by county code. State filters preserve national ranks.")
+    st.write("Income measures households, not entry-level finance salaries. Unemployment covers the whole labor force. Zillow estimates typical market rents. Slower home-price growth is favored for a prospective buyer concerned about prices rising before purchase. FHFA’s developmental index uses sales and appraisals for mortgages purchased or guaranteed by Fannie Mae or Freddie Mac. A falling index can also signal weaker demand. The periods differ and none of the measures forecasts future outcomes.")
+    st.subheader("Sources and join checks")
+    st.markdown("[Course data archive](https://github.com/canpacheco/fda-data) · [Zillow Research](https://www.zillow.com/research/data/) · [USDA ERS County-Level Data](https://www.ers.usda.gov/data-products/county-level-data-sets) · [FHFA annual county indexes](https://www.fhfa.gov/data/hpi/datasets)")
+    st.write("The underlying table also retains Census 2024 population and migration, 2023 metro delineations and FEMA declarations in the October 26, 2026 course snapshot. Locations on the comparison map use the 2025 Gazetteer’s internal reference points.")
+    st.dataframe(pd.read_csv(ROOT/"data/join_audit.csv").rename(columns={"source":"Source","source_rows":"Source keys","matched":"Matched county keys","counties_with_value":"Nonblank matches","field":"Checked field","unmatched_source_keys":"Unmatched source keys","Benton":"Benton County, AR (05007)"}),hide_index=True,width="stretch")

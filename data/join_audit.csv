@@ -1,0 +1,8 @@
+source,source_rows,matched,counties_with_value,field,unmatched_source_keys,Benton
+Census population,3144,3144,3144,POPESTIMATE2024,0,321566.0
+USDA ERS,3233,3221,3212,Unemployment_rate_2023,12,2.4000000000000004
+Zillow,1366,1358,1358,rent_2026_09,8,1607.482355615448
+FEMA,3238,3210,3210,distinct_disasters,28,8.0
+Census statistical areas,1915,1915,1915,CBSA Title,0,"Fayetteville-Springdale-Rogers, AR"
+Census state totals (state key),51,3144,3144,state_population,0,3088354
+FHFA annual HPI,2795,2795,2612,price_growth,0,4.69
