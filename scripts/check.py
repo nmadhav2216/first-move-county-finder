@@ -24,7 +24,17 @@ for i,key in enumerate(FACTORS):
     assert single.iloc[0][key]==(d[key].min() if FACTORS[key][1]=="lower" else d[key].max())
 app=AppTest.from_file(str(ROOT/"app.py"),default_timeout=30).run()
 assert not app.exception, app.exception
-assert len(app.tabs)==4
+assert len(app.tabs)==5
+trials = next(t.value for t in app.dataframe if "Slider change" in t.value.columns)
+assert len(trials)==7
+for i,(key,vals) in enumerate(FACTORS.items()):
+    for _,row in trials[trials["Changed priority"]==vals[0]].iterrows():
+        priorities = [5,3,2,2]
+        priorities[i] = int(row["Slider change"][-1])
+        expected,_ = score(d,priorities)
+        assert row["Winning county"].endswith("("+expected.iloc[0].GEOID+")")
+        assert row["Original winner’s rank"] == list(expected.GEOID).index(best.GEOID)+1
+print(trials[["Changed priority","Slider change","Winning county","Original winner’s rank"]].to_string(index=False))
 for slider in app.slider:slider.set_value(0)
 app.button[0].click().run()
 assert app.error and not app.exception

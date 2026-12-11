@@ -31,7 +31,7 @@ with st.sidebar.form("priority_form"):
 ranked, weights = score(data,st.session_state.priorities)
 ranked.insert(0,"National rank",range(1,len(ranked)+1))
 names = {k:v[0] for k,v in FACTORS.items()}
-ranking, compare, budget, method = st.tabs(["County ranking","Compare two counties","Paycheck planner","How this works"])
+ranking, compare, budget, stress, method = st.tabs(["County ranking","Compare two counties","Paycheck planner","Priority stress test","How this works"])
 with ranking:
     st.header("Your county ranking")
     st.caption("Applied weights · "+"   /   ".join(f"{label.replace(chr(36), 'USD')} {weights[key]:.1%}" for key,label in names.items()))
@@ -115,6 +115,40 @@ with budget:
     else:
         st.write("The rent savings alone in county B cover Offer A’s entire salary. Any positive salary in B leaves more after rent.")
     st.caption("Annual gross salary ÷ 12 − typical monthly rent. Rent comes from Zillow’s September 2026 county index. Taxes, benefits, utilities, moving expenses and other costs are excluded.")
+@st.cache_data(max_entries=32)
+def stress_test(priorities):
+    counties = load()
+    baseline, _ = score(counties, priorities)
+    leader = baseline.iloc[0]
+    rows = []
+    for index, (key, value) in enumerate(zip(FACTORS, priorities)):
+        for new_value in [value - 1, value + 1]:
+            trial = list(priorities)
+            trial[index] = new_value
+            if not 0 <= new_value <= 5 or sum(trial) == 0:
+                continue
+            result, _ = score(counties, trial)
+            positions = result.GEOID.eq(leader.GEOID).to_numpy().nonzero()[0]
+            rows.append({
+                "Changed priority": FACTORS[key][0],
+                "Slider change": f"{value} → {new_value}",
+                "Eligible counties": len(result),
+                "Winning county": result.iloc[0].County,
+                "Original winner’s rank": int(positions[0])+1 if len(positions) else None,
+            })
+    return pd.DataFrame(rows)
+
+with stress:
+    st.header("Would you still pick the same county?")
+    st.write("We move one of your applied sliders one point at a time and rerun the national ranking. All other priorities stay fixed.")
+    trials = stress_test(tuple(st.session_state.priorities))
+    leader = ranked.iloc[0].County
+    retained = trials["Winning county"].eq(leader).sum()
+    st.subheader(f"{leader} stays first in {retained} of {len(trials)} changes.")
+    st.dataframe(trials, hide_index=True, width="stretch", column_config={
+        "Original winner’s rank": st.column_config.NumberColumn(format="%d")
+    })
+    st.caption("Every valid one-point change counts once. Moving a slider to or from zero can change which counties qualify. A blank rank means the original winner lacks a newly required value. This tests nearby preferences only.")
 with method:
     st.header("How this works")
     st.write("We start with the 2025 Census Gazetteer and keep one row per five-digit county code. Each ranking includes only counties with a reported value for every factor you weighted above zero.")
