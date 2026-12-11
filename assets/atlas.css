@@ -1,0 +1,12 @@
+.block-container{max-width:1260px;padding-top:2.6rem}
+h1,h2,h3{font-family:Georgia,serif!important;letter-spacing:-.035em}
+.fm-atlas{display:grid;grid-template-columns:1.05fr 1fr;align-items:center;gap:1rem;padding:clamp(1.3rem,3vw,2.8rem);background:#123c3a;color:#fff9eb;border-radius:1.2rem}
+.fm-atlas h1{font-size:clamp(2.6rem,5vw,5rem)!important;line-height:1!important;color:#fff9eb!important;margin:.5rem 0!important;padding:0!important}
+.fm-atlas p{color:#e0eae3;max-width:32rem;line-height:1.5;margin:.8rem 0 0}
+.fm-atlas .fm-label,.fm-match small{font:700 .75rem/1.4 system-ui;letter-spacing:.1em;text-transform:uppercase;color:#ffc394}
+.fm-atlas figure{margin:0}.fm-atlas img{width:100%;display:block}.fm-atlas figcaption{font:.75rem/1.4 system-ui;color:#d5e4dd;text-align:center}
+.fm-key{display:inline-block;width:.55rem;height:.55rem;border-radius:50%;background:#f6ae71;margin-right:.3rem}
+.fm-match{border-left:4px solid #ac512c;background:#f3eada;padding:1rem 1.25rem;border-radius:0 .65rem .65rem .01rem;color:#233932}
+.fm-match small{color:#82401e}.fm-match strong{font:700 1.5rem Georgia,serif;display:block}.fm-match p{margin:.25rem 0 0}
+[data-testid="stMetricValue"]{color:#11695c;font-variant-numeric:tabular-nums}
+@media(max-width:760px){.fm-atlas{grid-template-columns:1fr}.fm-atlas img{max-height:155px;object-fit:contain}.block-container{padding-top:3.8rem}}

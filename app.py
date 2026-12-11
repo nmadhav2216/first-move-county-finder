@@ -1,22 +1,25 @@
 from pathlib import Path
+from base64 import b64encode
+from html import escape
 import pandas as pd
 import streamlit as st
 from model import FACTORS, score
 
 ROOT = Path(__file__).resolve().parent
 st.set_page_config(page_title="First Move · County finder", page_icon="🧭", layout="wide")
-st.markdown("""<style>h1,h2,h3{font-family:Georgia,serif!important;letter-spacing:-.025em}
-[data-testid="stMetricValue"]{color:#11695c} .kicker{color:#11695c;font-weight:700;letter-spacing:.14em;font-size:.78rem}
-.block-container{max-width:1230px}</style>""",unsafe_allow_html=True)
+st.html("<style>" + (ROOT/"assets/atlas.css").read_text() + "</style>")
 @st.cache_data
 def load():
     data = pd.read_csv(ROOT/"data/counties.csv",dtype={"GEOID":str})
     data["County"] = data.NAME+", "+data.USPS+" ("+data.GEOID+")"
     return data
 data = load()
-st.markdown('<div class="kicker">FIRST MOVE / COUNTY FINDER</div>',unsafe_allow_html=True)
-st.title("Where should your first paycheck take you?")
-st.write("Explore U.S. counties by rent, local earnings, unemployment and the pace of home-price growth.")
+coverage_image = b64encode((ROOT/"assets/rent-coverage.png").read_bytes()).decode("ascii")
+st.html(f'''<section class="fm-atlas">
+<div><span class="fm-label">County finder for finance graduates</span><h1>First Move</h1>
+<p>Where should your first paycheck take you? Compare counties by rent, local earnings, unemployment and home-price growth.</p></div>
+<figure><img src="data:image/png;base64,{coverage_image}" alt="County reference points in the contiguous United States. Orange dots have a September 2026 Zillow rent estimate."/>
+<figcaption><span class="fm-key"></span>Reported rent · September 2026 · Contiguous U.S.</figcaption></figure></section>''')
 if "priorities" not in st.session_state:
     st.session_state.priorities = [5,3,2,2]
 with st.sidebar.form("priority_form"):
@@ -37,6 +40,12 @@ with ranking:
     st.caption("Applied weights · "+"   /   ".join(f"{label.replace(chr(36), 'USD')} {weights[key]:.1%}" for key,label in names.items()))
     state = st.selectbox("Show counties in",["All states",*sorted(ranked.USPS.unique())])
     subset = ranked if state=="All states" else ranked[ranked.USPS==state]
+    lead = subset.iloc[0]
+    contributions = {name: lead[f"{name} · points"] for key,name in names.items() if weights[key] > 0}
+    driver = max(contributions, key=contributions.get)
+    st.html(f'''<section class="fm-match"><small>Best match in this view</small>
+    <strong>{escape(lead.NAME)}, {escape(lead.USPS)}</strong>
+    <p>{escape(driver)} contributes {contributions[driver]:.1f} of its {lead["Fit (0–100)"]:.1f} fit points.</p></section>''')
     a,b,c = st.columns(3)
     a.metric("Eligible nationwide",f"{len(ranked):,}")
     b.metric("Counties in this view",f"{len(subset):,}")
