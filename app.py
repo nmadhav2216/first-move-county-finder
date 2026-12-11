@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 from base64 import b64encode
 from html import escape
 import pandas as pd
@@ -57,7 +58,19 @@ with ranking:
     st.subheader("What drives the leading scores?")
     st.caption("Each bar adds the weighted points for one county. A longer segment means that factor contributed more.")
     point_cols = [c for c in subset if c.endswith(" · points")]
-    st.bar_chart(subset.head(7).set_index("County")[point_cols],horizontal=True,stack=True,x_label="County",y_label="Contribution to fit (points out of 100)")
+    leaders = subset.head(7)
+    chart_data = leaders[["County",*point_cols]].melt(id_vars="County",var_name="Factor",value_name="Points")
+    st.vega_lite_chart(chart_data,{
+        "mark":"bar",
+        "encoding":{
+            "y":{"field":"County","type":"nominal","sort":leaders.County.tolist()},
+            "x":{"field":"Points","type":"quantitative","stack":"zero","title":"Contribution to fit (points out of 100)","scale":{"domain":[0,100]}},
+            "color":{"field":"Factor","type":"nominal"},
+            "tooltip":[{"field":"County"},{"field":"Factor"},{"field":"Points","format":".2f"}]
+        }
+    },width="stretch")
+    source_dates = ", ".join(f"{FACTORS[k][2]} ({FACTORS[k][3]})" for k in FACTORS if weights[k]>0)
+    st.caption(f"Top {len(leaders)} of {len(subset):,} eligible counties in this view. Sources: {source_dates}.")
 with compare:
     st.header("Two places, side by side")
     options = sorted(data.County)
@@ -169,3 +182,12 @@ with method:
     st.markdown("[Course data archive](https://github.com/canpacheco/fda-data) · [Zillow Research](https://www.zillow.com/research/data/) · [USDA ERS County-Level Data](https://www.ers.usda.gov/data-products/county-level-data-sets) · [FHFA annual county indexes](https://www.fhfa.gov/data/hpi/datasets)")
     st.write("The underlying table also retains Census 2024 population and migration, 2023 metro delineations and FEMA declarations in the October 26, 2026 course snapshot. Locations on the comparison map use the 2025 Gazetteer’s internal reference points.")
     st.dataframe(pd.read_csv(ROOT/"data/join_audit.csv").rename(columns={"source":"Source","source_rows":"Source keys","matched":"Matched county keys","counties_with_value":"Nonblank matches","field":"Checked field","unmatched_source_keys":"Unmatched source keys","Benton":"Benton County, AR (05007)"}),hide_index=True,width="stretch")
+
+    st.subheader("What the lab data show")
+    charts = ROOT/"assets/lab_charts"
+    captions = json.loads((charts/"captions.json").read_text())
+    for exhibit,title in [("state_rent","Where are county rents highest and lowest?"),("income","How are county household incomes distributed?"),("rent_over_time","How did rent change in Northwest Arkansas?")]:
+        with st.expander(title):
+            st.image(str(charts/(exhibit+".png")),width="stretch")
+            st.caption(captions[exhibit])
+    st.download_button("Download Week 11 summaries (Excel)",(charts/"summaries.xlsx").read_bytes(),"summaries.xlsx")

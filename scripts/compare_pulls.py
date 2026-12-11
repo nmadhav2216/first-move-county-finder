@@ -30,9 +30,18 @@ fm=pd.read_excel(new/'freddie_pmms_weekly.xlsx',sheet_name='Full History',header
 fm=fm[fm[0].apply(lambda v:isinstance(v,datetime))].sort_values(0)
 lines.append(f'## Independent mortgage check\n\nFRED: {rate.iloc[0]}, {rate.iloc[1]}%. Freddie Mac: {fm.iloc[-1,0].date()}, {fm.iloc[-1,1]}%. Repeat FRED download identical: {hashfile(new/"fred_mortgage30us.csv")==hashfile(new/"fred_repeat.csv")}.')
 gaz=pd.read_csv(new/'census_gazetteer_counties_2025.zip',sep='|',dtype={'GEOID':str})
-assert len(gaz)==gaz.GEOID.nunique()==3222
+def validate_gazetteer(frame,expected):
+    if len(frame)!=expected or frame.GEOID.nunique()!=expected or not frame.GEOID.str.fullmatch(r"[0-9]{5}").all():
+        raise ValueError(f"Expected {expected:,} unique five-digit county codes; found {len(frame):,} rows and {frame.GEOID.nunique():,} distinct codes.")
+validate_gazetteer(gaz,3222)
+try:
+    validate_gazetteer(gaz,3221)
+except ValueError as exc:
+    failed_test=str(exc)
+else:
+    raise AssertionError("Deliberately wrong expected count passed")
 assert (pd.Timestamp(new.name.split('-')[1])-pd.Timestamp(rate.iloc[0])).days in range(15)
 assert len(pd.read_csv(new/'fema_first_page.csv'))==1000
 n=len(pd.read_csv(new/'fema_disaster_declarations.csv'));assert n>1000 and n%1000
-lines.append(f'## Quality gates\n\nGazetteer passed 3,222 unique codes. Setting the expected count to 3,221 correctly gives a mismatch of one row. The FRED date falls within 14 days of retrieval. Default FEMA request: 1,000 rows. All-records request with the 2015-onward filter: {n:,} rows.')
+lines.append(f'## Quality gates\n\nGazetteer passed 3,222 unique codes. Deliberate rejection test: {failed_test} The FRED date falls within 14 days of retrieval. Default FEMA request: 1,000 rows. All-records request with the 2015-onward filter: {n:,} rows.')
 Path('output/changes.md').write_text('\n\n'.join(lines)+'\n')
