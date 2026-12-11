@@ -2,6 +2,7 @@ from pathlib import Path
 import requests, pandas as pd, hashlib, concurrent.futures,json
 from datetime import datetime,timezone
 root=json.load(open('scripts/sources.json'))['manifest.csv'].split('/snapshots/')[0]
+Path('output').mkdir(exist_ok=True)
 rows=[]
 def fetch(item):
  path,url,expected=item
